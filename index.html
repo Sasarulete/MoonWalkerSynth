@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8">
+    <title>MOONWALKER 101 - Sintetizador Retro-Futurista</title>
+    <link rel="stylesheet" href="style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Font Awesome solo para otros iconos si los necesitas -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <div class="wrapper">
+      <!-- Header con nombre del sintetizador -->
+      <header class="synth-header">
+        <h1>MOONWALKER 101</h1>
+        <p class="synth-subtitle">Rubén Saá — Ing en sonido y acústica</p>
+      </header>
+
+      <!-- Sección superior: Piano y controles básicos -->
+      <div class="top-section">
+        <!-- Piano - AGRANDADO -->
+        <div class="piano-container">
+          <ul class="piano-keys">
+            <!-- Solo letras de teclado, sin nombres de notas -->
+            <li class="key white" data-key="a"><span>a</span></li>
+            <li class="key black" data-key="w"><span>w</span></li>
+            <li class="key white" data-key="s"><span>s</span></li>
+            <li class="key black" data-key="e"><span>e</span></li>
+            <li class="key white" data-key="d"><span>d</span></li>
+            <li class="key white" data-key="f"><span>f</span></li>
+            <li class="key black" data-key="t"><span>t</span></li>
+            <li class="key white" data-key="g"><span>g</span></li>
+            <li class="key black" data-key="y"><span>y</span></li>
+            <li class="key white" data-key="h"><span>h</span></li>
+            <li class="key black" data-key="u"><span>u</span></li>
+            <li class="key white" data-key="j"><span>j</span></li>
+            <li class="key white" data-key="k"><span>k</span></li>
+            <li class="key black" data-key="o"><span>o</span></li>
+            <li class="key white" data-key="l"><span>l</span></li>
+            <li class="key black" data-key="p"><span>p</span></li>
+            <li class="key white" data-key=";"><span>;</span></li>
+          </ul>
+        </div>
+
+        <!-- Controles superiores - TÍTULOS CENTRADOS -->
+        <div class="top-controls">
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-title center-title">VOLUMEN MASTER</span>
+            </div>
+            <div class="control-value-container">
+              <span class="control-value" id="masterVolumeValue">0.50</span>
+            </div>
+            <input type="range" class="knob" id="masterVolume" min="0" max="1" value="0.5" step="0.01">
+          </div>
+
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-title center-title">MOSTRAR TECLAS</span>
+            </div>
+            <div class="switch-container">
+              <label class="switch">
+                <input type="checkbox" id="showKeys" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-title center-title">INFORMACIÓN</span>
+            </div>
+            <div class="info-display">
+              <div class="info-item">
+                <span class="info-label">NOTA:</span>
+                <span class="info-value" id="currentNote">--</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">FREC:</span>
+                <span class="info-value" id="currentFreq">-- Hz</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sección media: Osciladores -->
+      <div class="oscillators-section">
+        <!-- Oscilador 1 -->
+        <div class="oscillator-panel">
+          <h3 class="panel-title">OSCILADOR 1</h3>
+          
+          <div class="osc-main-controls">
+            <!-- Selector de forma de onda con SVG EXTERNOS -->
+            <div class="wave-selector">
+              <div class="wave-option active" data-wave="sine" title="Sine Wave">
+                <img src="https://res.cloudinary.com/dqrh1w4v9/image/upload/v1766026485/SINEWAVE_1_sq8xml.svg" 
+                     alt="Sine Wave" class="wave-icon">
+              </div>
+              <div class="wave-option" data-wave="square" title="Square Wave">
+                <img src="https://res.cloudinary.com/dqrh1w4v9/image/upload/v1766026485/TRIWAVE_1_sx3oio.svg" 
+                     alt="Square Wave" class="wave-icon">
+              </div>
+              <div class="wave-option" data-wave="sawtooth" title="Sawtooth Wave">
+                <img src="https://res.cloudinary.com/dqrh1w4v9/image/upload/v1766026485/SAWWAV_hw45ke.svg" 
+                     alt="Sawtooth Wave" class="wave-icon">
+              </div>
+              <div class="wave-option" data-wave="pulse" title="Pulse Wave">
+                <img src="https://res.cloudinary.com/dqrh1w4v9/image/upload/v1766026485/PULSEWAVE_qwk4sj.svg" 
+                     alt="Pulse Wave" class="wave-icon">
+              </div>
+            </div>
+
+            <!-- Frecuencia base -->
+            <div class="control-group">
+              <label for="baseFreq">FREC BASE (C4)</label>
+              <div class="freq-input-container">
+                <input type="number" id="baseFreq" min="20" step="0.01" value="261.63">
+                <span class="unit">Hz</span>
+              </div>
+              <div class="error-message" id="freqError1"></div>
+            </div>
+
+            <!-- Perilla de nivel -->
+            <div class="control-group">
+              <div class="control-header">
+                <span class="control-title">NIVEL OSC1</span>
+                <span class="control-value" id="osc1LevelValue">0.70</span>
+              </div>
+              <input type="range" class="knob" id="osc1Level" min="0" max="1" value="0.7" step="0.01">
+            </div>
+          </div>
+
+          <!-- Armónicos OSC1 -->
+          <div class="harmonics-list">
+            <h4>ARMÓNICOS OSC1</h4>
+            <div class="harmonic-item">
+              <label class="harmonic-check">
+                <input type="checkbox" id="harmonic3" class="harmonic-toggle" checked>
+                <span class="checkmark"></span>
+                <span class="harmonic-label">3º Armónico</span>
+              </label>
+              <div class="harmonic-slider">
+                <input type="range" class="knob-small" data-harmonic="3" min="0" max="1" value="0.3" step="0.01">
+                <span class="value-display" id="harmonic3Value">0.30</span>
+              </div>
+            </div>
+            <div class="harmonic-item">
+              <label class="harmonic-check">
+                <input type="checkbox" id="harmonic5" class="harmonic-toggle">
+                <span class="checkmark"></span>
+                <span class="harmonic-label">5º Armónico</span>
+              </label>
+              <div class="harmonic-slider">
+                <input type="range" class="knob-small" data-harmonic="5" min="0" max="1" value="0.2" step="0.01">
+                <span class="value-display" id="harmonic5Value">0.20</span>
+              </div>
+            </div>
+            <div class="harmonic-item">
+              <label class="harmonic-check">
+                <input type="checkbox" id="harmonic6" class="harmonic-toggle">
+                <span class="checkmark"></span>
+                <span class="harmonic-label">6º Armónico</span>
+              </label>
+              <div class="harmonic-slider">
+                <input type="range" class="knob-small" data-harmonic="6" min="0" max="1" value="0.15" step="0.01">
+                <span class="value-display" id="harmonic6Value">0.15</span>
+              </div>
+            </div>
+            <div class="harmonic-item">
+              <label class="harmonic-check">
+                <input type="checkbox" id="harmonic7" class="harmonic-toggle">
+                <span class="checkmark"></span>
+                <span class="harmonic-label">7º Armónico</span>
+              </label>
+              <div class="harmonic-slider">
+                <input type="range" class="knob-small" data-harmonic="7" min="0" max="1" value="0.1" step="0.01">
+                <span class="value-display" id="harmonic7Value">0.10</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Oscilador 2 -->
+        <div class="oscillator-panel">
+          <h3 class="panel-title">OSCILADOR 2</h3>
+          
+          <div class="osc-main-controls">
+            <!-- Selector de forma de onda con SVG EXTERNOS -->
+            <div class="wave-selector">
+              <div class="wave-option" data-wave="sine" title="Sine Wave">
+                <img src="https://res.cloudinary.com/dqrh1w4v9/image/upload/v1766026485/SINEWAVE_1_sq8xml.svg" 
+                     alt="Sine Wave" class="wave-icon">
+              </div>
+              <div class="wave-option active" data-wave="square" title="Square Wave">
+                <img src="https://res.cloudinary.com/dqrh1w4v9/image/upload/v1766026485/TRIWAVE_1_sx3oio.svg" 
+                     alt="Square Wave" class="wave-icon">
+              </div>
+              <div class="wave-option" data-wave="sawtooth" title="Sawtooth Wave">
+                <img src="https://res.cloudinary.com/dqrh1w4v9/image/upload/v1766026485/SAWWAV_hw45ke.svg" 
+                     alt="Sawtooth Wave" class="wave-icon">
+              </div>
+              <div class="wave-option" data-wave="pulse" title="Pulse Wave">
+                <img src="https://res.cloudinary.com/dqrh1w4v9/image/upload/v1766026485/PULSEWAVE_qwk4sj.svg" 
+                     alt="Pulse Wave" class="wave-icon">
+              </div>
+            </div>
+
+            <!-- Frecuencia OSC2 -->
+            <div class="control-group">
+              <label for="osc2Freq">FRECUENCIA</label>
+              <div class="freq-input-container">
+                <input type="number" id="osc2Freq" min="20" step="0.01" value="261.63">
+                <span class="unit">Hz</span>
+              </div>
+              <div class="error-message" id="freqError2"></div>
+            </div>
+
+            <!-- Perilla de nivel -->
+            <div class="control-group">
+              <div class="control-header">
+                <span class="control-title">NIVEL OSC2</span>
+                <span class="control-value" id="osc2LevelValue">0.50</span>
+              </div>
+              <input type="range" class="knob" id="osc2Level" min="0" max="1" value="0.5" step="0.01">
+            </div>
+          </div>
+
+          <!-- Armónicos OSC2 (solo uno) - FADERS AGRANDADOS -->
+          <div class="harmonics-list">
+            <h4>ARMÓNICO OSC2</h4>
+            <div class="harmonic-options">
+              <div class="harmonic-radio">
+                <input type="radio" id="osc2HarmonicNone" name="osc2Harmonic" value="none" checked>
+                <label for="osc2HarmonicNone">Ninguno</label>
+              </div>
+              <div class="harmonic-radio">
+                <input type="radio" id="osc2Harmonic3" name="osc2Harmonic" value="3">
+                <label for="osc2Harmonic3">3º</label>
+                <div class="harmonic-control">
+                  <input type="range" class="knob-medium" id="osc2Harmonic3Level" min="0" max="1" value="0.3" step="0.01" disabled>
+                  <span class="value-display" id="osc2Harmonic3Value">0.30</span>
+                </div>
+              </div>
+              <div class="harmonic-radio">
+                <input type="radio" id="osc2Harmonic5" name="osc2Harmonic" value="5">
+                <label for="osc2Harmonic5">5º</label>
+                <div class="harmonic-control">
+                  <input type="range" class="knob-medium" id="osc2Harmonic5Level" min="0" max="1" value="0.2" step="0.01" disabled>
+                  <span class="value-display" id="osc2Harmonic5Value">0.20</span>
+                </div>
+              </div>
+              <div class="harmonic-radio">
+                <input type="radio" id="osc2Harmonic6" name="osc2Harmonic" value="6">
+                <label for="osc2Harmonic6">6º</label>
+                <div class="harmonic-control">
+                  <input type="range" class="knob-medium" id="osc2Harmonic6Level" min="0" max="1" value="0.15" step="0.01" disabled>
+                  <span class="value-display" id="osc2Harmonic6Value">0.15</span>
+                </div>
+              </div>
+              <div class="harmonic-radio">
+                <input type="radio" id="osc2Harmonic7" name="osc2Harmonic" value="7">
+                <label for="osc2Harmonic7">7º</label>
+                <div class="harmonic-control">
+                  <input type="range" class="knob-medium" id="osc2Harmonic7Level" min="0" max="1" value="0.1" step="0.01" disabled>
+                  <span class="value-display" id="osc2Harmonic7Value">0.10</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sección inferior: Efectos -->
+      <div class="effects-section">
+        <h3 class="panel-title">EFECTOS LFO</h3>
+        
+        <!-- Botón ON/OFF y selectores de efecto -->
+        <div class="effects-controls">
+          <div class="effect-toggle">
+            <label class="switch">
+              <input type="checkbox" id="lfoOn">
+              <span class="slider"></span>
+            </label>
+            <span class="toggle-label">ON</span>
+          </div>
+
+          <div class="effect-buttons">
+            <button class="effect-button active" data-effect="chorus">
+              <span class="effect-name">VIBRATO</span>
+            </button>
+            <button class="effect-button" data-effect="phaser">
+              <span class="effect-name">PHASER</span>
+            </button>
+            <button class="effect-button" data-effect="tremolo">
+              <span class="effect-name">TREMOLO</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Controles LFO -->
+        <div class="lfo-controls">
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-title">FREC LFO</span>
+              <span class="control-value" id="lfoFreqValue">5.0 Hz</span>
+            </div>
+            <input type="range" class="knob" id="lfoFreq" min="0.1" max="20" value="5" step="0.1">
+            <div class="range-labels">
+              <span>0.1</span>
+              <span>20</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-title">MIX</span>
+              <span class="control-value" id="lfoDepthValue">0.30</span>
+            </div>
+            <!-- Potenciómetro (knob) para Mix -->
+            <div class="potentiometer-container">
+              <div class="potentiometer">
+                <div class="pot-knob">
+                  <div class="pot-indicator"></div>
+                </div>
+                <input type="range" class="pot-input" id="lfoDepth" min="0" max="1" value="0.3" step="0.01">
+              </div>
+            </div>
+            <div class="range-labels">
+              <span>0</span>
+              <span>1</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mensaje de error flotante -->
+      <div class="error-popup" id="errorPopup">
+        <span id="errorMessage"></span>
+      </div>
+    </div>
+  </body>
+</html>
