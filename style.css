@@ -371,7 +371,9 @@ input:checked + .slider:before {
    FADERS DINÁMICOS - CORREGIDOS
    ============================================ */
 
-input[type="range"]:not(.pot-input) {
+input[type="range"].knob,
+input[type="range"].knob-small,
+input[type="range"].knob-medium {
   -webkit-appearance: none;
   width: 100%;
   height: 8px;
@@ -384,7 +386,9 @@ input[type="range"]:not(.pot-input) {
 }
 
 /* Pista del fader con gradiente dinámico */
-input[type="range"]:not(.pot-input)::-webkit-slider-runnable-track {
+input[type="range"].knob::-webkit-slider-runnable-track,
+input[type="range"].knob-small::-webkit-slider-runnable-track,
+input[type="range"].knob-medium::-webkit-slider-runnable-track {
   width: 100%;
   height: 8px;
   background: linear-gradient(to right, 
@@ -396,7 +400,9 @@ input[type="range"]:not(.pot-input)::-webkit-slider-runnable-track {
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-input[type="range"]:not(.pot-input)::-moz-range-track {
+input[type="range"].knob::-moz-range-track,
+input[type="range"].knob-small::-moz-range-track,
+input[type="range"].knob-medium::-moz-range-track {
   width: 100%;
   height: 8px;
   background: linear-gradient(to right, 
@@ -409,7 +415,9 @@ input[type="range"]:not(.pot-input)::-moz-range-track {
 }
 
 /* Perilla del fader - MEJORADA */
-input[type="range"]:not(.pot-input)::-webkit-slider-thumb {
+input[type="range"].knob::-webkit-slider-thumb,
+input[type="range"].knob-small::-webkit-slider-thumb,
+input[type="range"].knob-medium::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 24px;
   height: 24px;
@@ -425,7 +433,9 @@ input[type="range"]:not(.pot-input)::-webkit-slider-thumb {
   margin-top: -8px;
 }
 
-input[type="range"]:not(.pot-input)::-moz-range-thumb {
+input[type="range"].knob::-moz-range-thumb,
+input[type="range"].knob-small::-moz-range-thumb,
+input[type="range"].knob-medium::-moz-range-thumb {
   width: 24px;
   height: 24px;
   background: linear-gradient(145deg, #ffffff, #e0e0e0);
@@ -440,18 +450,215 @@ input[type="range"]:not(.pot-input)::-moz-range-thumb {
 }
 
 /* Efecto hover en perillas */
-input[type="range"]:not(.pot-input):hover::-webkit-slider-thumb {
+input[type="range"].knob:hover::-webkit-slider-thumb,
+input[type="range"].knob-small:hover::-webkit-slider-thumb,
+input[type="range"].knob-medium:hover::-webkit-slider-thumb {
   transform: scale(1.1);
   box-shadow: 
     0 0 18px var(--neon-red),
     inset 0 2px 4px rgba(255, 255, 255, 0.8);
 }
 
-input[type="range"]:not(.pot-input):hover::-moz-range-thumb {
+input[type="range"].knob:hover::-moz-range-thumb,
+input[type="range"].knob-small:hover::-moz-range-thumb,
+input[type="range"].knob-medium:hover::-moz-range-thumb {
   transform: scale(1.1);
   box-shadow: 
     0 0 18px var(--neon-red),
     inset 0 2px 4px rgba(255, 255, 255, 0.8);
+}
+
+/* ============================================
+   FADER HORIZONTAL PARA LFO MIX - CORREGIDO
+   ============================================ */
+
+.fader-horizontal-container {
+  position: relative;
+  height: 40px;
+  width: 100%;
+  margin: 10px 0;
+}
+
+.fader-horizontal-track {
+  position: absolute;
+  width: 100%;
+  height: 8px;
+  background: linear-gradient(to right, 
+    var(--neon-red) 0%,  /* Cambiado: rojo desde el inicio */
+    var(--neon-red) 30%, 
+    var(--control-bg) 30%,  /* Cambiado: gris al final */
+    var(--control-bg) 100%);
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  top: 50%;
+  transform: translateY(-50%);
+  /* Sin transition para mejor rendimiento */
+}
+
+.fader-horizontal-thumb {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  background: linear-gradient(145deg, #ffffff, #e0e0e0);
+  border: 3px solid var(--neon-red);
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 
+    0 0 12px rgba(255, 0, 60, 0.9),
+    inset 0 2px 4px rgba(255, 255, 255, 0.6);
+  /* SIN transition - movimiento instantáneo */
+  top: 50%;
+  left: 30%;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+
+/* Hover solo para el thumb, no para el track */
+.fader-horizontal-thumb:hover {
+  transform: translate(-50%, -50%) scale(1.1);
+  box-shadow: 
+    0 0 18px var(--neon-red),
+    inset 0 2px 4px rgba(255, 255, 255, 0.8);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.knob-lfo-mix {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 40px;
+  background: transparent;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  opacity: 0.01;
+  cursor: pointer;
+}
+
+
+/* ============================================
+   NUEVA SECCIÓN: GRÁFICAS DE AUDIO
+   ============================================ */
+
+.visualizations-section {
+  background: linear-gradient(145deg, 
+    rgba(26, 26, 26, 0.9) 0%,
+    rgba(20, 20, 20, 0.9) 100%);
+  border-radius: 15px;
+  padding: 20px;
+  border: 1px solid rgba(255, 0, 60, 0.1);
+  box-shadow: 
+    0 5px 15px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  margin-bottom: 25px;
+}
+
+.graphs-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-top: 15px;
+}
+
+.graph-panel {
+  background: rgba(10, 10, 10, 0.8);
+  border-radius: 10px;
+  padding: 15px;
+  border: 1px solid rgba(255, 0, 60, 0.2);
+}
+
+.graph-header {
+  margin-bottom: 10px;
+}
+
+.graph-title {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.audio-canvas {
+  width: 100%;
+  height: 120px;
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: 6px;
+  border: 1px solid rgba(255, 0, 60, 0.1);
+  display: block;
+}
+
+/* ============================================
+   NUEVA SECCIÓN: FILTROS
+   ============================================ */
+
+.filters-section {
+  background: linear-gradient(145deg, 
+    rgba(26, 26, 26, 0.9) 0%,
+    rgba(20, 20, 20, 0.9) 100%);
+  border-radius: 15px;
+  padding: 20px;
+  border: 1px solid rgba(255, 0, 60, 0.1);
+  box-shadow: 
+    0 5px 15px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  margin-bottom: 25px;
+}
+
+.filters-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 30px;
+  margin-top: 15px;
+}
+
+.filter-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.filter-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 15px 10px;
+  background: rgba(40, 40, 40, 0.6);
+  border: 2px solid var(--panel-border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+  opacity: 0.5;
+}
+
+.filter-option:hover {
+  opacity: 0.8;
+  border-color: var(--neon-red);
+  transform: translateY(-2px);
+}
+
+.filter-option.active {
+  opacity: 1;
+  border-color: var(--neon-red);
+  background: rgba(255, 0, 60, 0.15);
+  box-shadow: 0 0 15px var(--neon-red-glow);
+  transform: translateY(0);
+}
+
+.filter-label {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--neon-red);
+  text-transform: uppercase;
+}
+
+.filter-control {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 /* ============================================
@@ -865,8 +1072,10 @@ input[type="range"]:not(.pot-input):hover::-moz-range-thumb {
 }
 
 /* ============================================
-   POTENCIÓMETRO PARA MIX (LFO)
+   POTENCIÓMETRO - ELIMINADO (reemplazado por fader horizontal)
    ============================================ */
+
+/* Se eliminaron los estilos del potenciómetro */
 
 .lfo-controls {
   display: grid;
@@ -874,105 +1083,10 @@ input[type="range"]:not(.pot-input):hover::-moz-range-thumb {
   gap: 30px;
 }
 
-/* Contenedor del potenciómetro */
-.potentiometer-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 120px;
-  margin: 15px 0;
-}
-
-.potentiometer {
-  position: relative;
-  width: 100px;
-  height: 100px;
-}
-
-/* Base circular del potenciómetro */
-.potentiometer::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(145deg, #2a2a2a, #1a1a1a);
-  border-radius: 50%;
-  border: 3px solid var(--panel-border);
-  box-shadow: 
-    inset 0 2px 5px rgba(0, 0, 0, 0.5),
-    0 5px 10px rgba(0, 0, 0, 0.3);
-}
-
-/* Knob del potenciómetro */
-.pot-knob {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  width: 80px;
-  height: 80px;
-  background: linear-gradient(145deg, #3a3a3a, #2a2a2a);
-  border-radius: 50%;
-  border: 2px solid var(--neon-red);
-  box-shadow: 
-    0 0 15px var(--neon-red-glow),
-    inset 0 2px 5px rgba(0, 0, 0, 0.3);
-  transform: rotate(calc(var(--pot-angle, 0.5) * 270deg - 135deg));
-  transition: transform 0.15s ease;
-  cursor: pointer;
-}
-
-/* Indicador del knob */
-.pot-indicator {
-  position: absolute;
-  top: 50%;
-  left: 10px;
-  width: 25px;
-  height: 3px;
-  background: var(--neon-red);
-  transform-origin: 100% 50%;
-  border-radius: 2px;
-  box-shadow: 0 0 5px var(--neon-red);
-}
-
-/* Input oculto pero funcional */
-.pot-input {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-  z-index: 10;
-}
-
-/* Marcas del potenciómetro */
-.potentiometer::after {
-  content: '';
-  position: absolute;
-  top: 5px;
-  left: 5px;
-  width: 90px;
-  height: 90px;
-  border-radius: 50%;
-  background: conic-gradient(
-    from -135deg,
-    transparent 0deg,
-    transparent 225deg,
-    var(--neon-red-dark) 225deg,
-    var(--neon-red) 270deg,
-    transparent 270deg
-  );
-  opacity: 0.3;
-}
-
 .range-labels {
   display: flex;
   justify-content: space-between;
   margin-top: 5px;
-}
-
-.range-labels span {
   font-family: 'Orbitron', sans-serif;
   font-size: 0.8rem;
   color: var(--text-dim);
@@ -1019,6 +1133,15 @@ input[type="range"]:not(.pot-input):hover::-moz-range-thumb {
   }
   
   .lfo-controls {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  
+  .graphs-container {
+    grid-template-columns: 1fr;
+  }
+  
+  .filters-controls {
     grid-template-columns: 1fr;
     gap: 20px;
   }

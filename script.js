@@ -1,5 +1,5 @@
 // ============================================
-// MOONWALKER 101 - JavaScript Final
+// MOONWALKER 101 - JavaScript Final CORREGIDO
 // ============================================
 
 // Variables globales
@@ -16,6 +16,30 @@ let lfoNodes = {
 };
 let currentLFOMode = 'none';
 let isLFOEnabled = false;
+
+// ============================================
+// NUEVAS VARIABLES PARA FUNCIONALIDADES AÑADIDAS
+// ============================================
+
+// Variables para visualización de audio
+let analyserTime;
+let analyserFreq;
+let dataArrayTime;
+let dataArrayFreq;
+let waveformCanvas;
+let spectrumCanvas;
+let waveformCtx;
+let spectrumCtx;
+let animationId;
+
+// Variables para filtros
+let activeFilter = 'lpf';
+let filterNode = null;
+let filterFreqValue = 1000;
+
+// Variables para cálculo de notas musicales
+const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const A4_FREQ = 440; // Afinación estándar
 
 // Constantes
 const SEMITONES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
@@ -77,14 +101,328 @@ const lfoFreqSlider = document.getElementById("lfoFreq");
 const lfoFreqValue = document.getElementById("lfoFreqValue");
 const lfoDepthSlider = document.getElementById("lfoDepth");
 const lfoDepthValue = document.getElementById("lfoDepthValue");
-const potKnob = document.querySelector(".pot-knob");
+
+// ============================================
+// NUEVOS ELEMENTOS DEL DOM AÑADIDOS
+// ============================================
+
+// Filtros
+const filterOptions = document.querySelectorAll(".filter-option");
+const filterFreqSlider = document.getElementById("filterFreq");
+const filterFreqValueDisplay = document.getElementById("filterFreqValue");
+
+// Fader horizontal para LFO Mix
+const faderHorizontalTrack = document.querySelector('.fader-horizontal-track');
+const faderHorizontalThumb = document.querySelector('.fader-horizontal-thumb');
 
 // Mensaje de error
 const errorPopup = document.getElementById("errorPopup");
 const errorMessage = document.getElementById("errorMessage");
 
 // ============================================
-// CLASE VOICE - Gestiona cada nota
+// FUNCIONES NUEVAS PARA LAS MEJORAS
+// ============================================
+
+/**
+ * Calcula el nombre de la nota musical a partir de la frecuencia
+ * @param {number} frequency - Frecuencia en Hz
+ * @returns {string} Nombre de la nota con octava (ej: "C4", "D#3")
+ */
+function getNoteNameFromFrequency(frequency) {
+    if (frequency <= 0) return "--";
+    
+    // Calcular número de semitonos desde A4
+    const semitonesFromA4 = 12 * Math.log2(frequency / A4_FREQ);
+    const roundedSemitones = Math.round(semitonesFromA4);
+    
+    // Calcular índice de nota (0-11)
+    let noteIndex = (roundedSemitones % 12 + 12) % 12;
+    let noteName = noteNames[noteIndex];
+    
+    // Calcular octava (A4 es octava 4)
+    const octave = Math.floor((roundedSemitones + 9) / 12) + 4;
+    
+    return `${noteName}${octave}`;
+}
+
+/**
+ * Inicializa los analizadores de audio para visualización
+ */
+function initializeAudioAnalyzers() {
+    if (!audioContext || !masterGain) return;
+    
+    try {
+        console.log("Inicializando analizadores de audio...");
+        
+        // Analizador para forma de onda (dominio del tiempo)
+        analyserTime = audioContext.createAnalyser();
+        analyserTime.fftSize = 2048;
+        analyserTime.smoothingTimeConstant = 0.3;
+        analyserTime.minDecibels = -90;
+        analyserTime.maxDecibels = 0;
+        dataArrayTime = new Uint8Array(analyserTime.fftSize);
+        
+        // Analizador para espectro de frecuencia (FFT)
+        analyserFreq = audioContext.createAnalyser();
+        analyserFreq.fftSize = 2048;
+        analyserFreq.smoothingTimeConstant = 0.3;
+        analyserFreq.minDecibels = -90;
+        analyserFreq.maxDecibels = -10;
+        dataArrayFreq = new Uint8Array(analyserFreq.frequencyBinCount);
+        
+        // ============================================
+        // CORRECCIÓN: Conectar analizadores correctamente
+        // ============================================
+        
+        // Desconectar masterGain del destino actual
+        masterGain.disconnect();
+        
+        // Conectar masterGain a los analizadores
+        masterGain.connect(analyserTime);
+        masterGain.connect(analyserFreq);
+        
+        // Y también conectar masterGain directamente al destino
+        masterGain.connect(audioContext.destination);
+        
+        console.log("Analizadores configurados correctamente");
+        
+        // Obtener canvas
+        waveformCanvas = document.getElementById("waveformCanvas");
+        spectrumCanvas = document.getElementById("spectrumCanvas");
+        
+        if (!waveformCanvas || !spectrumCanvas) {
+            console.error("No se encontraron los canvas");
+            return;
+        }
+        
+        waveformCtx = waveformCanvas.getContext("2d");
+        spectrumCtx = spectrumCanvas.getContext("2d");
+        
+        // Configurar canvas
+        waveformCanvas.width = waveformCanvas.offsetWidth;
+        waveformCanvas.height = waveformCanvas.offsetHeight;
+        spectrumCanvas.width = spectrumCanvas.offsetWidth;
+        spectrumCanvas.height = spectrumCanvas.offsetHeight;
+        
+        console.log("Canvas configurados:", {
+            waveform: `${waveformCanvas.width}x${waveformCanvas.height}`,
+            spectrum: `${spectrumCanvas.width}x${spectrumCanvas.height}`
+        });
+        
+        // Iniciar animación de visualización
+        startVisualization();
+        
+    } catch (error) {
+        console.error("Error al inicializar analizadores de audio:", error);
+        showError("Error en visualizaciones de audio");
+    }
+}
+
+/**
+ * Inicia la animación de visualización de audio
+ */
+function startVisualization() {
+    if (!waveformCanvas || !spectrumCanvas) return;
+    
+    // Limpiar animación anterior si existe
+    if (animationId) {
+        cancelAnimationFrame(animationId);
+    }
+    
+    function draw() {
+        if (!analyserTime || !analyserFreq) return;
+        
+        // Actualizar tamaños de canvas si han cambiado
+        waveformCanvas.width = waveformCanvas.offsetWidth;
+        waveformCanvas.height = waveformCanvas.offsetHeight;
+        spectrumCanvas.width = spectrumCanvas.offsetWidth;
+        spectrumCanvas.height = spectrumCanvas.offsetHeight;
+        
+        // Dibujar forma de onda
+        drawWaveform();
+        
+        // Dibujar espectro de frecuencia
+        drawSpectrum();
+        
+        animationId = requestAnimationFrame(draw);
+    }
+    
+    draw();
+}
+
+/**
+ * Dibuja la forma de onda en el canvas
+ */
+function drawWaveform() {
+    if (!analyserTime || !dataArrayTime) return;
+    
+    analyserTime.getByteTimeDomainData(dataArrayTime);
+    
+    const width = waveformCanvas.width;
+    const height = waveformCanvas.height;
+    const centerY = height / 2;
+    
+    // Limpiar canvas
+    waveformCtx.fillStyle = "rgba(0, 0, 0, 0.1)";
+    waveformCtx.fillRect(0, 0, width, height);
+    
+    // Dibujar cuadrícula
+    waveformCtx.strokeStyle = "rgba(255, 0, 60, 0.1)";
+    waveformCtx.lineWidth = 1;
+    
+    // Línea central
+    waveformCtx.beginPath();
+    waveformCtx.moveTo(0, centerY);
+    waveformCtx.lineTo(width, centerY);
+    waveformCtx.stroke();
+    
+    // Dibujar forma de onda
+    waveformCtx.lineWidth = 2;
+    waveformCtx.strokeStyle = "var(--neon-red)";
+    waveformCtx.beginPath();
+    
+    const sliceWidth = width / dataArrayTime.length;
+    let x = 0;
+    
+    for (let i = 0; i < dataArrayTime.length; i++) {
+        const v = dataArrayTime[i] / 128.0;
+        const y = v * centerY;
+        
+        if (i === 0) {
+            waveformCtx.moveTo(x, y);
+        } else {
+            waveformCtx.lineTo(x, y);
+        }
+        
+        x += sliceWidth;
+    }
+    
+    waveformCtx.lineTo(width, centerY);
+    waveformCtx.stroke();
+    
+    // Efecto de brillo
+    const gradient = waveformCtx.createLinearGradient(0, 0, width, 0);
+    gradient.addColorStop(0, "rgba(255, 0, 60, 0)");
+    gradient.addColorStop(0.5, "rgba(255, 0, 60, 0.8)");
+    gradient.addColorStop(1, "rgba(255, 0, 60, 0)");
+    
+    waveformCtx.strokeStyle = gradient;
+    waveformCtx.lineWidth = 4;
+    waveformCtx.stroke();
+}
+
+/**
+ * Dibuja el espectro de frecuencia en el canvas
+ */
+function drawSpectrum() {
+    if (!analyserFreq || !dataArrayFreq) return;
+    
+    analyserFreq.getByteFrequencyData(dataArrayFreq);
+    
+    const width = spectrumCanvas.width;
+    const height = spectrumCanvas.height;
+    
+    // Limpiar canvas
+    spectrumCtx.fillStyle = "rgba(0, 0, 0, 0.1)";
+    spectrumCtx.fillRect(0, 0, width, height);
+    
+    // Dibujar barras del espectro
+    const barCount = 128;
+    const barWidth = width / barCount;
+    
+    for (let i = 0; i < barCount; i++) {
+        const startIndex = Math.floor((i / barCount) * dataArrayFreq.length);
+        const endIndex = Math.floor(((i + 1) / barCount) * dataArrayFreq.length);
+        
+        let sum = 0;
+        for (let j = startIndex; j < endIndex; j++) {
+            sum += dataArrayFreq[j];
+        }
+        const average = sum / (endIndex - startIndex);
+        
+        const normalized = average / 255;
+        const barHeight = normalized * height;
+        
+        const gradient = spectrumCtx.createLinearGradient(0, height - barHeight, 0, height);
+        gradient.addColorStop(0, "#ff003c");
+        gradient.addColorStop(1, "#ff3366");
+        
+        spectrumCtx.fillStyle = gradient;
+        spectrumCtx.fillRect(i * barWidth, height - barHeight, barWidth - 1, barHeight);
+        
+        spectrumCtx.fillStyle = "rgba(255, 255, 255, 0.4)";
+        spectrumCtx.fillRect(i * barWidth, height - barHeight, barWidth - 1, 2);
+    }
+}
+
+/**
+ * Crea y configura el filtro activo
+ */
+function setupFilter() {
+    if (!audioContext) return;
+    
+    // Limpiar filtro anterior
+    if (filterNode) {
+        filterNode.disconnect();
+        filterNode = null;
+    }
+    
+    if (activeFilter === 'none') {
+        reconnectAllVoicesToOutput(masterGain);
+        return;
+    }
+    
+    // Crear nuevo filtro
+    filterNode = audioContext.createBiquadFilter();
+    
+    // Configurar tipo de filtro
+    if (activeFilter === 'lpf') {
+        filterNode.type = 'lowpass';
+        filterNode.Q.value = 1;
+    } else if (activeFilter === 'hpf') {
+        filterNode.type = 'highpass';
+        filterNode.Q.value = 1;
+    }
+    
+    // Configurar frecuencia de corte
+    filterNode.frequency.value = filterFreqValue;
+    
+    // Conectar filtro al master gain
+    filterNode.connect(masterGain);
+    
+    // Reconectar todas las voces al filtro
+    reconnectAllVoicesToOutput(filterNode);
+}
+
+/**
+ * Actualiza la frecuencia del filtro activo
+ */
+function updateFilterFrequency() {
+    if (!filterNode || activeFilter === 'none') return;
+    
+    const now = audioContext.currentTime;
+    filterNode.frequency.setValueAtTime(filterFreqValue, now);
+}
+
+/**
+ * Reconfigura todas las voces activas para usar el nuevo output
+ */
+function reconnectAllVoicesToOutput(outputNode) {
+    activeVoices.forEach(voice => {
+        if (voice.voiceGain) {
+            voice.voiceGain.disconnect();
+            
+            if (outputNode) {
+                voice.voiceGain.connect(outputNode);
+            } else {
+                voice.voiceGain.connect(masterGain);
+            }
+        }
+    });
+}
+
+// ============================================
+// CLASE VOICE - MODIFICADA PARA SOPORTAR FILTROS
 // ============================================
 
 class Voice {
@@ -101,19 +439,20 @@ class Voice {
     createVoice() {
         const voiceGain = audioContext.createGain();
         
-        // Conectar con efectos LFO si están activos
         if (isLFOEnabled) {
             this.connectToLFOEffects(voiceGain);
         } else {
-            voiceGain.connect(masterGain);
+            if (filterNode && activeFilter !== 'none') {
+                voiceGain.connect(filterNode);
+            } else {
+                voiceGain.connect(masterGain);
+            }
         }
         
-        // Envelope de ataque
         const now = audioContext.currentTime;
         voiceGain.gain.setValueAtTime(0, now);
         voiceGain.gain.linearRampToValueAtTime(1, now + ATTACK_TIME);
         
-        // Crear osciladores
         this.createOscillator1(voiceGain);
         this.createOscillator1Harmonics(voiceGain);
         this.createOscillator2(voiceGain);
@@ -128,25 +467,33 @@ class Voice {
                 if (lfoNodes.delay) {
                     voiceGain.connect(lfoNodes.delay);
                 } else {
-                    voiceGain.connect(masterGain);
+                    this.connectToFilterOrMaster(voiceGain);
                 }
                 break;
             case 'phaser':
                 if (lfoNodes.filter) {
                     voiceGain.connect(lfoNodes.filter);
                 } else {
-                    voiceGain.connect(masterGain);
+                    this.connectToFilterOrMaster(voiceGain);
                 }
                 break;
             case 'tremolo':
                 if (lfoNodes.modulationGain) {
                     voiceGain.connect(lfoNodes.modulationGain);
                 } else {
-                    voiceGain.connect(masterGain);
+                    this.connectToFilterOrMaster(voiceGain);
                 }
                 break;
             default:
-                voiceGain.connect(masterGain);
+                this.connectToFilterOrMaster(voiceGain);
+        }
+    }
+    
+    connectToFilterOrMaster(voiceGain) {
+        if (filterNode && activeFilter !== 'none') {
+            voiceGain.connect(filterNode);
+        } else {
+            voiceGain.connect(masterGain);
         }
     }
     
@@ -154,11 +501,9 @@ class Voice {
         const osc = audioContext.createOscillator();
         const gain = audioContext.createGain();
         
-        // Obtener forma de onda activa
         const activeWave = this.getActiveWaveform(1);
         osc.type = activeWave === "pulse" ? "square" : activeWave;
         
-        // Configurar pulse wave si es necesario
         if (activeWave === "pulse") {
             this.configurePulseWave(osc);
         }
@@ -190,7 +535,6 @@ class Voice {
             const real = new Float32Array(51);
             const imag = new Float32Array(51);
             
-            // Primer elemento (DC) es 0
             real[0] = 0;
             imag[0] = 0;
             
@@ -298,25 +642,19 @@ class Voice {
                 try {
                     osc.stop();
                     osc.disconnect();
-                } catch (e) {
-                    // Oscilador ya detenido
-                }
+                } catch (e) {}
             });
             
             this.gainNodes.forEach(gain => {
                 try {
                     gain.disconnect();
-                } catch (e) {
-                    // Nodo ya desconectado
-                }
+                } catch (e) {}
             });
             
             if (this.voiceGain) {
                 try {
                     this.voiceGain.disconnect();
-                } catch (e) {
-                    // Nodo ya desconectado
-                }
+                } catch (e) {}
             }
         }, RELEASE_TIME * 1000 + 50);
     }
@@ -335,7 +673,6 @@ function validateFrequencyInput(input, isBaseFreq = false) {
     const value = parseFloat(input.value);
     let errorElement = isBaseFreq ? freqError1 : freqError2;
     
-    // Limpiar mensaje de error
     errorElement.textContent = "";
     input.style.borderColor = "";
     
@@ -353,7 +690,6 @@ function validateFrequencyInput(input, isBaseFreq = false) {
     }
     
     if (isBaseFreq) {
-        // Calcular frecuencia máxima permitida para la última tecla
         const lastSemitone = SEMITONES[SEMITONES.length - 1];
         const maxBaseFreq = MAX_FREQ / Math.pow(2, lastSemitone / 12);
         
@@ -391,6 +727,8 @@ function playNote(keyCode) {
         masterGain = audioContext.createGain();
         masterGain.connect(audioContext.destination);
         masterGain.gain.value = parseFloat(masterVolumeSlider.value);
+        
+        initializeAudioAnalyzers();
     }
     
     if (activeVoices.has(keyCode)) return;
@@ -410,7 +748,8 @@ function playNote(keyCode) {
         activeVoices.set(keyCode, voice);
         
         const keyElement = document.querySelector(`[data-key="${keyCode}"]`);
-        const noteName = keyElement.dataset.note || "Nota";
+        
+        const noteName = getNoteNameFromFrequency(frequency);
         currentNoteDisplay.textContent = noteName;
         currentFreqDisplay.textContent = `${frequency.toFixed(2)} Hz`;
         
@@ -440,23 +779,21 @@ function stopNote(keyCode) {
 }
 
 // ============================================
-// IMPLEMENTACIÓN DE EFECTOS LFO - CORREGIDA
+// IMPLEMENTACIÓN DE EFECTOS LFO
 // ============================================
 
 function initializeLFO() {
     if (!audioContext) return;
     
-    // Crear oscilador LFO
     lfoNodes.oscillator = audioContext.createOscillator();
     lfoNodes.gain = audioContext.createGain();
     
     lfoNodes.oscillator.frequency.value = parseFloat(lfoFreqSlider.value);
-    lfoNodes.gain.gain.value = 0; // Inicialmente desactivado
+    lfoNodes.gain.gain.value = 0;
     
     lfoNodes.oscillator.connect(lfoNodes.gain);
     lfoNodes.oscillator.start();
     
-    // Configurar efecto inicial
     updateLFOMode();
 }
 
@@ -466,35 +803,28 @@ function updateLFOMode() {
     const mode = currentLFOMode;
     const depth = parseFloat(lfoDepthSlider.value);
     
-    // Limpiar conexiones anteriores
     cleanupLFONodes();
     
-    // Desconectar LFO de todo
     lfoNodes.gain.disconnect();
     lfoNodes.gain.gain.value = 0;
     
     if (mode === 'none' || !isLFOEnabled) {
-        // Reconectar todas las voces directamente al master gain
-        reconnectAllVoicesToMaster();
+        reconnectAllVoicesToOutput(filterNode && activeFilter !== 'none' ? filterNode : masterGain);
         return;
     }
     
-    // Aplicar efecto según modo
     switch (mode) {
         case 'chorus':
             setupChorusEffect(depth);
             break;
-            
         case 'phaser':
             setupPhaserEffect(depth);
             break;
-            
         case 'tremolo':
             setupTremoloEffect(depth);
             break;
     }
     
-    // Reconectar todas las voces al efecto
     reconnectAllVoicesToEffect();
 }
 
@@ -516,71 +846,67 @@ function cleanupLFONodes() {
 }
 
 function setupChorusEffect(depth) {
-    console.log("Configurando Chorus con depth:", depth);
-    
-    // Crear delay para chorus
     lfoNodes.delay = audioContext.createDelay();
-    lfoNodes.delay.delayTime.value = 0.005; // Delay base de 5ms
+    lfoNodes.delay.delayTime.value = 0.005;
     
-    // Crear ganancia para wet/dry mix
     const dryGain = audioContext.createGain();
     const wetGain = audioContext.createGain();
     
-    dryGain.gain.value = 0.7; // 70% señal directa
-    wetGain.gain.value = 0.3; // 30% señal con efecto
+    dryGain.gain.value = 0.7;
+    wetGain.gain.value = 0.3;
     
-    // El LFO modula el tiempo de delay
-    lfoNodes.gain.gain.value = depth * 0.004; // Rango de modulación: 0-4ms
+    lfoNodes.gain.gain.value = depth * 0.004;
     lfoNodes.gain.connect(lfoNodes.delay.delayTime);
     
-    // Conectar señal directa
-    dryGain.connect(masterGain);
+    if (filterNode && activeFilter !== 'none') {
+        dryGain.connect(filterNode);
+        wetGain.connect(filterNode);
+    } else {
+        dryGain.connect(masterGain);
+        wetGain.connect(masterGain);
+    }
     
-    // Conectar señal con efecto
     lfoNodes.delay.connect(wetGain);
-    wetGain.connect(masterGain);
-    
-    // Guardar referencia para conexión de voces
     lfoNodes.modulationGain = dryGain;
 }
 
 function setupPhaserEffect(depth) {
-    console.log("Configurando Phaser con depth:", depth);
-    
-    // Crear filtro allpass para phaser
     lfoNodes.filter = audioContext.createBiquadFilter();
     lfoNodes.filter.type = 'allpass';
-    lfoNodes.filter.frequency.value = 1000; // Frecuencia central
-    lfoNodes.filter.Q.value = 10; // Ancho de banda
+    lfoNodes.filter.frequency.value = 1000;
+    lfoNodes.filter.Q.value = 10;
     
-    // El LFO modula la frecuencia del filtro
-    lfoNodes.gain.gain.value = depth * 800; // Rango de modulación: 0-800Hz
+    lfoNodes.gain.gain.value = depth * 800;
     lfoNodes.gain.connect(lfoNodes.filter.frequency);
     
-    // Conectar filtro al master gain
-    lfoNodes.filter.connect(masterGain);
+    if (filterNode && activeFilter !== 'none') {
+        lfoNodes.filter.connect(filterNode);
+    } else {
+        lfoNodes.filter.connect(masterGain);
+    }
 }
 
 function setupTremoloEffect(depth) {
-    console.log("Configurando Tremolo con depth:", depth);
-    
-    // Tremolo: modulación de amplitud
     lfoNodes.modulationGain = audioContext.createGain();
     lfoNodes.modulationGain.gain.value = 1;
     
-    // El LFO modula la ganancia (invertido para que empiece en 1)
     const lfoOffset = audioContext.createConstantSource();
     const lfoSum = audioContext.createGain();
     
     lfoOffset.offset.value = 1;
-    lfoNodes.gain.gain.value = depth * 0.8; // Rango de modulación: 0-80%
+    lfoNodes.gain.gain.value = depth * 0.8;
     
     lfoOffset.start();
     lfoOffset.connect(lfoSum);
     lfoNodes.gain.connect(lfoSum.gain);
     
     lfoSum.connect(lfoNodes.modulationGain.gain);
-    lfoNodes.modulationGain.connect(masterGain);
+    
+    if (filterNode && activeFilter !== 'none') {
+        lfoNodes.modulationGain.connect(filterNode);
+    } else {
+        lfoNodes.modulationGain.connect(masterGain);
+    }
 }
 
 function reconnectAllVoicesToEffect() {
@@ -588,7 +914,6 @@ function reconnectAllVoicesToEffect() {
         if (voice.voiceGain) {
             voice.voiceGain.disconnect();
             
-            // Reconectar al efecto activo
             switch(currentLFOMode) {
                 case 'chorus':
                     if (lfoNodes.modulationGain) {
@@ -606,41 +931,44 @@ function reconnectAllVoicesToEffect() {
                     }
                     break;
                 default:
-                    voice.voiceGain.connect(masterGain);
+                    voice.connectToFilterOrMaster(voice.voiceGain);
             }
         }
     });
 }
 
-function reconnectAllVoicesToMaster() {
-    activeVoices.forEach(voice => {
-        if (voice.voiceGain) {
-            voice.voiceGain.disconnect();
-            voice.voiceGain.connect(masterGain);
-        }
-    });
-}
-
 // ============================================
-// POTENCIÓMETRO PARA MIX
+// FADER HORIZONTAL PARA LFO MIX
 // ============================================
 
-function setupPotentiometer() {
-    const potInput = document.querySelector('.pot-input');
-    if (!potInput || !potKnob) return;
+// ============================================
+// FADER HORIZONTAL PARA LFO MIX - CORREGIDO Y RÁPIDO
+// ============================================
+
+function setupFaderHorizontal() {
+    if (!lfoDepthSlider || !faderHorizontalTrack || !faderHorizontalThumb) return;
     
-    function updatePotentiometer(value) {
-        const percent = (value - parseFloat(potInput.min)) / (parseFloat(potInput.max) - parseFloat(potInput.min));
-        const angle = percent * 270 - 135; // -135° a +135°
+    function updateFaderHorizontal(value) {
+        const min = parseFloat(lfoDepthSlider.min);
+        const max = parseFloat(lfoDepthSlider.max);
+        const percent = ((value - min) / (max - min)) * 100;
         
-        // Actualizar rotación del knob
-        potKnob.style.transform = `rotate(${angle}deg)`;
-        
-        // Actualizar variable CSS para el ángulo
-        document.documentElement.style.setProperty('--pot-angle', percent);
-        
-        // Actualizar valor numérico
+        // Actualizar valor numérico (INSTANTÁNEO)
         lfoDepthValue.textContent = value.toFixed(2);
+        
+        // Actualizar posición del thumb (DIRECTO, SIN CSS variables)
+        if (faderHorizontalThumb) {
+            faderHorizontalThumb.style.left = `${percent}%`;
+        }
+        
+        // Actualizar gradiente del track (CORREGIDO: rojo de izq a der)
+        if (faderHorizontalTrack) {
+            faderHorizontalTrack.style.background = `linear-gradient(to right, 
+                var(--neon-red) 0%, 
+                var(--neon-red) ${percent}%, 
+                var(--control-bg) ${percent}%, 
+                var(--control-bg) 100%)`;
+        }
         
         // Actualizar LFO si está activo
         if (isLFOEnabled && currentLFOMode !== 'none') {
@@ -648,100 +976,61 @@ function setupPotentiometer() {
         }
     }
     
-    // Evento para el input range oculto
-    potInput.addEventListener('input', function(e) {
-        const value = parseFloat(e.target.value);
-        updatePotentiometer(value);
+    // Evento INPUT para respuesta inmediata
+    lfoDepthSlider.addEventListener('input', function(e) {
+        updateFaderHorizontal(parseFloat(e.target.value));
     });
     
-    // Evento para hacer clic y arrastrar en el potenciómetro
+    // También usar MOUSEMOVE cuando se arrastra
     let isDragging = false;
     
-    potKnob.addEventListener('mousedown', startDrag);
-    potKnob.addEventListener('touchstart', startDrag);
-    
-    function startDrag(e) {
-        e.preventDefault();
+    lfoDepthSlider.addEventListener('mousedown', function() {
         isDragging = true;
-        document.addEventListener('mousemove', drag);
-        document.addEventListener('touchmove', drag);
-        document.addEventListener('mouseup', stopDrag);
-        document.addEventListener('touchend', stopDrag);
-        
-        // Llamar a drag inmediatamente para capturar la posición inicial
-        drag(e);
-    }
+    });
     
-    function drag(e) {
-        if (!isDragging) return;
-        
-        e.preventDefault();
-        const rect = potKnob.getBoundingClientRect();
-        const centerX = rect.left + rect.width / 2;
-        const centerY = rect.top + rect.height / 2;
-        
-        let clientX, clientY;
-        
-        if (e.type.includes('touch')) {
-            clientX = e.touches[0].clientX;
-            clientY = e.touches[0].clientY;
-        } else {
-            clientX = e.clientX;
-            clientY = e.clientY;
-        }
-        
-        // Calcular ángulo desde el centro
-        const deltaX = clientX - centerX;
-        const deltaY = clientY - centerY;
-        let angle = Math.atan2(deltaY, deltaX) * (180 / Math.PI);
-        
-        // Convertir a rango 0-1
-        angle += 135; // Mover de -135..135 a 0..270
-        angle = Math.max(0, Math.min(270, angle));
-        const percent = angle / 270;
-        
-        // Calcular valor
-        const min = parseFloat(potInput.min);
-        const max = parseFloat(potInput.max);
-        const value = min + percent * (max - min);
-        
-        // Actualizar input y potenciómetro
-        potInput.value = value;
-        updatePotentiometer(value);
-        
-        // Disparar evento input
-        potInput.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-    
-    function stopDrag() {
+    document.addEventListener('mouseup', function() {
         isDragging = false;
-        document.removeEventListener('mousemove', drag);
-        document.removeEventListener('touchmove', drag);
-        document.removeEventListener('mouseup', stopDrag);
-        document.removeEventListener('touchend', stopDrag);
-    }
+    });
+    
+    lfoDepthSlider.addEventListener('mousemove', function(e) {
+        if (isDragging) {
+            updateFaderHorizontal(parseFloat(e.target.value));
+        }
+    });
+    
+    // Para touch devices
+    lfoDepthSlider.addEventListener('touchstart', function() {
+        isDragging = true;
+    });
+    
+    document.addEventListener('touchend', function() {
+        isDragging = false;
+    });
+    
+    lfoDepthSlider.addEventListener('touchmove', function(e) {
+        if (isDragging && e.targetTouches[0]) {
+            // Para touch, necesitamos calcular la posición manualmente
+            const rect = e.target.getBoundingClientRect();
+            const touchX = e.targetTouches[0].clientX - rect.left;
+            const percent = (touchX / rect.width) * 100;
+            const value = min + (percent / 100) * (max - min);
+            
+            // Limitar el valor
+            const limitedValue = Math.max(min, Math.min(max, value));
+            lfoDepthSlider.value = limitedValue;
+            updateFaderHorizontal(limitedValue);
+        }
+    });
     
     // Inicializar posición
-    updatePotentiometer(parseFloat(potInput.value));
-}
-
-// ============================================
-// EVENT LISTENERS
-// ============================================
-
 function setupEventListeners() {
-    // Configurar faders dinámicos
     setupDynamicFaders();
+    setupFaderHorizontal();
     
-    // Configurar potenciómetro
-    setupPotentiometer();
-    
-    // Teclas del piano
     pianoKeys.forEach(key => {
         const keyCode = key.dataset.key;
         allKeys.push(keyCode);
         
-        // Eventos de mouse
         key.addEventListener("mousedown", (e) => {
             e.preventDefault();
             playNote(keyCode);
@@ -758,7 +1047,6 @@ function setupEventListeners() {
             }
         });
         
-        // Eventos de touch
         key.addEventListener("touchstart", (e) => {
             e.preventDefault();
             playNote(keyCode);
@@ -775,7 +1063,6 @@ function setupEventListeners() {
         });
     });
     
-    // Volumen master
     masterVolumeSlider.addEventListener("input", (e) => {
         const value = parseFloat(e.target.value);
         masterVolumeValue.textContent = value.toFixed(2);
@@ -785,7 +1072,6 @@ function setupEventListeners() {
         }
     });
     
-    // Mostrar/ocultar teclas
     showKeysCheckbox.addEventListener("change", () => {
         pianoKeys.forEach(key => {
             if (!showKeysCheckbox.checked) {
@@ -796,38 +1082,30 @@ function setupEventListeners() {
         });
     });
     
-    // Formas de onda con iconos
     waveOptions.forEach(option => {
         option.addEventListener("click", () => {
-            // Determinar si es OSC1 o OSC2
             const panel = option.closest('.oscillator-panel');
             if (!panel) return;
             
-            // Remover active de todas las opciones del mismo panel
             const panelOptions = panel.querySelectorAll('.wave-option');
             panelOptions.forEach(opt => opt.classList.remove("active"));
             
-            // Agregar active a la opción clickeada
             option.classList.add("active");
             
-            // Reiniciar voces activas
             restartActiveVoices();
         });
     });
     
-    // Frecuencia base
     baseFreqInput.addEventListener("input", () => {
         if (validateFrequencyInput(baseFreqInput, true)) {
             restartActiveVoices();
         }
     });
     
-    // Nivel OSC1
     osc1LevelSlider.addEventListener("input", (e) => {
         const value = parseFloat(e.target.value);
         osc1LevelValue.textContent = value.toFixed(2);
         
-        // Actualizar voces activas (primer oscilador)
         activeVoices.forEach(voice => {
             if (voice.gainNodes[0]) {
                 voice.gainNodes[0].gain.value = value;
@@ -835,7 +1113,6 @@ function setupEventListeners() {
         });
     });
     
-    // Armónicos OSC1
     harmonicToggles.forEach(toggle => {
         toggle.addEventListener("change", () => {
             restartActiveVoices();
@@ -855,33 +1132,27 @@ function setupEventListeners() {
         });
     });
     
-    // Frecuencia OSC2
     osc2FreqInput.addEventListener("input", () => {
         if (validateFrequencyInput(osc2FreqInput, false)) {
             restartActiveVoices();
         }
     });
     
-    // Nivel OSC2
     osc2LevelSlider.addEventListener("input", (e) => {
         const value = parseFloat(e.target.value);
         osc2LevelValue.textContent = value.toFixed(2);
         
-        // Actualizar voces activas (segundo oscilador)
         activeVoices.forEach(voice => {
-            // Buscar el gain node del OSC2 (asumimos que es el segundo si existe)
             if (voice.oscillators.length > 1 && voice.gainNodes[1]) {
                 voice.gainNodes[1].gain.value = value;
             }
         });
     });
     
-    // Armónicos OSC2
     osc2HarmonicRadios.forEach(radio => {
         radio.addEventListener("change", (e) => {
             const selectedValue = e.target.value;
             
-            // Habilitar/deshabilitar controles de nivel
             Object.keys(osc2HarmonicLevels).forEach(key => {
                 const slider = osc2HarmonicLevels[key];
                 if (slider) {
@@ -897,7 +1168,6 @@ function setupEventListeners() {
         });
     });
     
-    // Niveles de armónicos OSC2
     Object.keys(osc2HarmonicLevels).forEach(key => {
         const slider = osc2HarmonicLevels[key];
         if (slider) {
@@ -913,7 +1183,6 @@ function setupEventListeners() {
         }
     });
     
-    // Efectos LFO
     lfoOnCheckbox.addEventListener("change", () => {
         isLFOEnabled = lfoOnCheckbox.checked;
         
@@ -926,16 +1195,12 @@ function setupEventListeners() {
     
     effectButtons.forEach(button => {
         button.addEventListener("click", () => {
-            // Remover active de todos los botones
             effectButtons.forEach(btn => btn.classList.remove("active"));
             
-            // Agregar active al botón clickeado
             button.classList.add("active");
             
-            // Actualizar modo LFO
             currentLFOMode = button.dataset.effect;
             
-            // Actualizar efectos
             updateLFOMode();
         });
     });
@@ -949,7 +1214,35 @@ function setupEventListeners() {
         }
     });
     
-    // Eventos de teclado
+    filterOptions.forEach(option => {
+        option.addEventListener("click", () => {
+            const filterType = option.dataset.filter;
+            
+            if (filterType === activeFilter && option.classList.contains("active")) {
+                return;
+            }
+            
+            filterOptions.forEach(opt => opt.classList.remove("active"));
+            
+            option.classList.add("active");
+            activeFilter = filterType;
+            
+            setupFilter();
+        });
+    });
+    
+    filterFreqSlider.addEventListener("input", (e) => {
+        filterFreqValue = parseFloat(e.target.value);
+        
+        if (filterFreqValue >= 1000) {
+            filterFreqValueDisplay.textContent = `${(filterFreqValue / 1000).toFixed(1)} kHz`;
+        } else {
+            filterFreqValueDisplay.textContent = `${Math.round(filterFreqValue)} Hz`;
+        }
+        
+        updateFilterFrequency();
+    });
+    
     document.addEventListener("keydown", (e) => {
         const key = e.key.toLowerCase();
         if (allKeys.includes(key)) {
@@ -966,29 +1259,33 @@ function setupEventListeners() {
         }
     });
     
-    // Liberar todas las teclas al perder foco
     window.addEventListener("blur", () => {
         const currentKeys = Array.from(activeVoices.keys());
         currentKeys.forEach(key => stopNote(key));
     });
     
-    // Prevenir menú contextual en teclas
     pianoKeys.forEach(key => {
         key.addEventListener("contextmenu", (e) => {
             e.preventDefault();
         });
     });
+    
+    window.addEventListener("resize", () => {
+        if (waveformCanvas && spectrumCanvas) {
+            waveformCanvas.width = waveformCanvas.offsetWidth;
+            waveformCanvas.height = waveformCanvas.offsetHeight;
+            spectrumCanvas.width = spectrumCanvas.offsetWidth;
+            spectrumCanvas.height = spectrumCanvas.offsetHeight;
+        }
+    });
 }
 
 function setupDynamicFaders() {
-    // Configurar faders para actualizar la barra de progreso
-    const sliders = document.querySelectorAll('input[type="range"]:not(.pot-input)');
+    const sliders = document.querySelectorAll('input[type="range"]:not(.knob-lfo-mix)');
     
     sliders.forEach(slider => {
-        // Establecer valor inicial
         updateSliderProgress(slider);
         
-        // Actualizar en tiempo real
         slider.addEventListener('input', function() {
             updateSliderProgress(this);
         });
@@ -1001,7 +1298,6 @@ function updateSliderProgress(slider) {
     const max = parseFloat(slider.max);
     const percent = ((value - min) / (max - min)) * 100;
     
-    // Actualizar variable CSS
     slider.style.setProperty('--slider-percent', `${percent}%`);
 }
 
@@ -1021,20 +1317,19 @@ function initialize() {
     console.log("Inicializando MOONWALKER 101...");
     
     try {
-        // Configurar valores iniciales de sliders
-        const sliders = document.querySelectorAll('input[type="range"]:not(.pot-input)');
+        const sliders = document.querySelectorAll('input[type="range"]:not(.knob-lfo-mix)');
         sliders.forEach(slider => {
             updateSliderProgress(slider);
         });
         
-        // Configurar valores iniciales de displays
         masterVolumeValue.textContent = masterVolumeSlider.value;
         osc1LevelValue.textContent = osc1LevelSlider.value;
         osc2LevelValue.textContent = osc2LevelSlider.value;
         lfoFreqValue.textContent = `${parseFloat(lfoFreqSlider.value).toFixed(1)} Hz`;
         lfoDepthValue.textContent = parseFloat(lfoDepthSlider.value).toFixed(2);
         
-        // Configurar valores de armónicos OSC1
+        filterFreqValueDisplay.textContent = "1000 Hz";
+        
         harmonicLevels.forEach(slider => {
             const harmonicNum = slider.dataset.harmonic;
             const valueDisplay = harmonicValueDisplays[harmonicNum];
@@ -1043,7 +1338,6 @@ function initialize() {
             }
         });
         
-        // Configurar valores de armónicos OSC2
         Object.keys(osc2HarmonicLevels).forEach(key => {
             const slider = osc2HarmonicLevels[key];
             const valueDisplay = osc2HarmonicValueDisplays[key];
@@ -1052,11 +1346,11 @@ function initialize() {
             }
         });
         
-        // Validar frecuencias iniciales
         validateFrequencyInput(baseFreqInput, true);
         validateFrequencyInput(osc2FreqInput, false);
         
-        // Configurar event listeners
+        setupFilter();
+        setupFaderHorizontal();
         setupEventListeners();
         
         console.log("MOONWALKER 101 inicializado exitosamente");
@@ -1071,7 +1365,6 @@ function initialize() {
 // INICIAR LA APLICACIÓN
 // ============================================
 
-// Esperar a que el DOM esté completamente cargado
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initialize);
 } else {
@@ -1084,9 +1377,11 @@ if (typeof window !== 'undefined') {
         playNote,
         stopNote,
         calculateFrequency,
+        getNoteNameFromFrequency,
         getActiveVoices: () => activeVoices.size,
         getAudioContext: () => audioContext,
         getLFOMode: () => currentLFOMode,
-        isLFOEnabled: () => isLFOEnabled
+        isLFOEnabled: () => isLFOEnabled,
+        getActiveFilter: () => activeFilter
     };
 }
